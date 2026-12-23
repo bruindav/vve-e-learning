@@ -1,4 +1,4 @@
-<!-- fix 53 -->
+<!-- fix 54 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -108,6 +108,11 @@
       <div class="price">Prijs: <span id="priceLabel"></span> per document</div>
     </div>
 
+    <div id="myReqsWrap" style="display:none;">
+    <h2 id="myReqs">Jouw aanvragen</h2>
+    <div id="reqList"></div>
+    </div>
+
     <h2>Nieuwe aanvraag</h2>
     <form id="reqForm" class="card" novalidate>
       <label for="docFile">Document (PDF of Word, maximaal 5 MB)</label>
@@ -132,9 +137,6 @@
         statuten en het reglement zelf leidend. Zie de <a href="disclaimer.html" target="_blank" rel="noopener">disclaimer</a>.
       </p>
     </form>
-
-    <h2 id="myReqs">Jouw aanvragen</h2>
-    <div id="reqList"><div class="card"><p class="meta" style="margin:0;">Bezig met laden...</p></div></div>
   </div>
 </main>
 
@@ -279,15 +281,11 @@
     list.textContent = '';
     try {
       const reqs = await listMyDocRequests();
-      if (!reqs.length) {
-        const c = document.createElement('div'); c.className = 'card';
-        const p = document.createElement('p'); p.className = 'meta'; p.style.margin = '0';
-        p.textContent = 'Je hebt nog geen aanvragen gedaan.';
-        c.appendChild(p); list.appendChild(c);
-        return;
-      }
+      // Lopende aanvragen staan bovenaan; zonder aanvragen verbergen we dit blok en blijft alleen het formulier over.
+      $('myReqsWrap').style.display = reqs.length ? 'block' : 'none';
       reqs.forEach(function(r){ list.appendChild(renderReq(r)); });
     } catch (e) {
+      $('myReqsWrap').style.display = 'block';
       const c = document.createElement('div'); c.className = 'card';
       const p = document.createElement('p'); p.className = 'msg error'; p.textContent = 'Aanvragen laden mislukt.';
       c.appendChild(p); list.appendChild(c);

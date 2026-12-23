@@ -1,4 +1,4 @@
-<!-- fix 51 -->
+<!-- fix 53 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -133,7 +133,7 @@
       </p>
     </form>
 
-    <h2>Jouw aanvragen</h2>
+    <h2 id="myReqs">Jouw aanvragen</h2>
     <div id="reqList"><div class="card"><p class="meta" style="margin:0;">Bezig met laden...</p></div></div>
   </div>
 </main>
@@ -312,6 +312,7 @@
       msg.textContent = '\u2713 Aanvraag verstuurd \u2014 je krijgt een bevestiging per mail.';
       $('reqForm').reset(); $('wensCount').textContent = '0';
       await loadRequests();
+      $('myReqs').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       msg.className = 'msg error';
       msg.textContent = (err && err.message) ? err.message : 'Versturen mislukt. Probeer het later opnieuw.';

@@ -1,4 +1,4 @@
-<!-- fix 51 -->
+<!-- fix 53 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -74,6 +74,7 @@
   .dienst-card h3{font-size:20px; font-weight:600; margin:0 0 6px; overflow-wrap:anywhere;}
   .dienst-card p{font-size:14px; color:var(--ink-fade); line-height:1.55; margin:0 0 12px; max-width:560px;}
   .dienst-card .dienst-meta{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--amber-deep); display:flex; gap:18px; flex-wrap:wrap; margin-bottom:14px;}
+  .dienst-card .dienst-status{font-size:13.5px; font-weight:600; color:var(--ink-text); background:#C98A2C1f; border:1px solid #C98A2C55; border-radius:3px; padding:10px 12px; margin:0 0 14px; overflow-wrap:anywhere;}
   .dienst-card .dienst-go{
     display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:12.5px; font-weight:600; color:var(--ink-navy-deep);
     background:var(--amber); padding:9px 16px; border-radius:2px;
@@ -774,7 +775,8 @@
     <h3>Statuten en reglement in simpele taal</h3>
     <p>Wij zetten de statuten, splitsingsakte of het huishoudelijk reglement van jullie VvE om in een <strong>simpele, leesbare versie in begrijpelijke taal</strong>. Upload het document en geef eventueel aanvullende wensen mee, zoals een korte samenvatting of extra aandacht voor een bepaald onderwerp. Je ontvangt eerst een deels geblurd voorbeeld; bevalt het, dan krijg je het volledige document. Het document wordt met behulp van AI verwerkt.</p>
     <div class="dienst-meta"><span>&euro;65 per document</span><span>Alleen voor ingelogde VvE&rsquo;s</span></div>
-    <span class="dienst-go">Aanvraag doen &rarr;</span>
+    <div class="dienst-status" id="dienstStatus" style="display:none;"></div>
+    <span class="dienst-go" id="dienstGo">Aanvraag doen &rarr;</span>
   </a>
 
   <div class="route-label">In ontwikkeling · binnenkort beschikbaar</div>
@@ -792,7 +794,7 @@
 </footer>
 
 <script type="module">
-  import { watchAuth, getVveDocForCurrentUser, getGroupForCurrentUser, sendModuleRequestEmail, getTikkieConfig, isTikkieValid, logout } from './assets/vve-auth.js?v51';
+  import { watchAuth, getVveDocForCurrentUser, getGroupForCurrentUser, sendModuleRequestEmail, getTikkieConfig, isTikkieValid, logout, listMyDocRequests, DOC_STATUS_LABELS } from './assets/vve-auth.js?v51';
   import { PAYMENT_IBAN, PAYMENT_TNV, PAYMENT_PRICE } from './assets/firebase-config.js?v51';
 
   function updateLoginStatus(user, vve){
@@ -962,6 +964,18 @@
       if (vve && vve.status === 'approved' && vve.groupId) {
         var group = await getGroupForCurrentUser();
         applyAccess((group && group.moduleAccess) || {}, { email: vve.email, naam: vve.naam });
+        // Documentdienst: toon de stand van eerdere aanvragen op de kaart (de details staan op de aanvraagpagina)
+        try {
+          var docReqs = await listMyDocRequests();
+          if (docReqs.length) {
+            var last = docReqs[0];
+            var st = document.getElementById('dienstStatus');
+            st.textContent = (docReqs.length === 1 ? 'Je hebt 1 aanvraag' : 'Je hebt ' + docReqs.length + ' aanvragen') +
+              ' \u2014 laatste: ' + (DOC_STATUS_LABELS[last.status] || last.status);
+            st.style.display = 'block';
+            document.getElementById('dienstGo').textContent = 'Bekijk je aanvraag \u2192';
+          }
+        } catch (e) { /* kaart blijft de standaardtekst tonen */ }
       } else {
         applyAccess({}, null);
       }

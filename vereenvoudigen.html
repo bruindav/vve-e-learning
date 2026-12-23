@@ -1,0 +1,344 @@
+<!-- fix 50 -->
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statuten en reglement in simpele taal — E-learning VvE-bestuur</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink-navy:#132228; --ink-navy-deep:#0d1a1f; --paper:#ECE4D1; --paper-dark:#E2D8BF; --rule-soft:#2F4F4433;
+    --ink-text:#2A2118; --ink-fade:#5A5040; --amber:#C98A2C; --amber-deep:#a86f1c; --debit:#a13d2c; --credit:#3d6b52;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--ink-navy); font-family:'IBM Plex Sans', sans-serif; color:var(--ink-text); min-height:100vh;}
+  .brandbar{
+    background:var(--ink-navy-deep); padding:14px 24px; display:flex; align-items:center; justify-content:space-between;
+    gap:12px; flex-wrap:wrap; border-bottom:1px solid #ffffff14;
+  }
+  .brandbar a{color:#8fa8b3; font-size:12.5px; text-decoration:none; font-family:'IBM Plex Mono',monospace;}
+  .brandbar img{height:28px; display:block;}
+  main{max-width:760px; margin:0 auto; padding:32px 20px 70px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#e0a94b; margin-bottom:10px;}
+  h1{font-family:'Fraunces',serif; font-size:30px; color:#fff; margin:0 0 12px; line-height:1.2; overflow-wrap:anywhere;}
+  h2{font-family:'Fraunces',serif; font-size:20px; color:#fff; margin:34px 0 12px;}
+  .lead{color:#ddd4bf; font-size:15px; line-height:1.65; margin:0 0 20px;}
+  .card{
+    background:var(--paper); border-radius:4px; padding:22px 24px; margin-bottom:16px;
+    box-shadow:0 1px 0 var(--rule-soft), 0 10px 24px -16px #00000080;
+  }
+  .steps{margin:0; padding:0 0 0 20px; font-size:14px; line-height:1.6;}
+  .steps li{margin-bottom:6px;}
+  .price{font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--amber-deep); margin-top:12px;}
+  label{display:block; font-size:12.5px; font-weight:600; margin:0 0 6px;}
+  input[type=file], textarea{
+    width:100%; padding:10px 12px; border:1px solid var(--rule-soft); border-radius:3px; font-size:14px;
+    font-family:'IBM Plex Sans',sans-serif; background:#fff; margin-bottom:6px;
+  }
+  textarea{min-height:110px; resize:vertical;}
+  .hint{font-size:12px; color:var(--ink-fade); margin:0 0 16px;}
+  .consent{display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.55; font-weight:400; margin:6px 0 18px; padding:12px 14px; background:#C98A2C14; border:1px solid #C98A2C44; border-radius:3px;}
+  .consent input{margin-top:3px; flex:none;}
+  button, .btn{
+    padding:11px 18px; border:none; border-radius:3px; background:var(--amber); color:var(--ink-navy-deep);
+    font-weight:600; font-size:14px; cursor:pointer; font-family:'IBM Plex Sans',sans-serif; text-decoration:none; display:inline-block;
+  }
+  button:hover, .btn:hover{background:#e0a94b;}
+  button:disabled{opacity:.6; cursor:default;}
+  .btn-ghost{background:none; border:1px solid var(--ink-fade); color:var(--ink-text);}
+  .btn-ghost:hover{background:#00000010;}
+  .msg{font-size:13px; margin-top:12px; display:none;}
+  .msg.error{color:var(--debit); display:block;}
+  .msg.ok{color:var(--credit); display:block;}
+  .disclaimer{font-size:12.5px; color:var(--ink-fade); line-height:1.55; margin-top:14px;}
+  .req-head{display:flex; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; align-items:baseline; margin-bottom:8px;}
+  .req-file{font-family:'Fraunces',serif; font-size:16.5px; font-weight:600; overflow-wrap:anywhere;}
+  .badge{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+    padding:4px 9px; border-radius:2px; border:1px solid #C98A2C55; background:#C98A2C22; color:var(--amber-deep);
+  }
+  .badge.good{background:#3d6b5222; color:var(--credit); border-color:#3d6b5255;}
+  .badge.bad{background:#a13d2c18; color:var(--debit); border-color:#a13d2c55;}
+  .meta{font-size:12.5px; color:var(--ink-fade); margin:0 0 8px;}
+  .wens{font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 12px; padding:10px 12px; background:#fff8; border-left:3px solid var(--rule-soft);}
+  .actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;}
+  .pay{margin-top:12px; padding:14px 16px; border:1px dashed var(--amber-deep); border-radius:3px; font-size:13.5px; line-height:1.6;}
+  .pay strong{font-family:'IBM Plex Mono',monospace;}
+  .gate{background:var(--paper); border-radius:4px; padding:30px 26px; text-align:center;}
+  .gate p{font-size:14px; color:var(--ink-fade); line-height:1.6;}
+  footer{text-align:center; color:#7d7460; font-size:11.5px; padding:30px 20px; font-family:'IBM Plex Mono',monospace;}
+  footer a{color:#7d7460;}
+  #app{display:none;}
+</style>
+</head>
+<body>
+
+<div class="brandbar">
+  <a href="index.html"><span aria-hidden="true">&larr;</span> Overzicht</a>
+  <img src="assets/logo.jpg" alt="digidave">
+  <a href="#" id="logoutLink" style="display:none;">Uitloggen</a>
+</div>
+
+<main>
+  <div class="eyebrow">Extra dienst &middot; losse aanvraag</div>
+  <h1>Statuten en reglement in simpele taal</h1>
+  <p class="lead">
+    De splitsingsakte, statuten en het huishoudelijk reglement van een VvE zijn vaak juridisch en lastig leesbaar.
+    Stuur ze in en ontvang een versie in begrijpelijke taal, afgestemd op wat <em>jullie</em> willen weten.
+  </p>
+
+  <div id="gate" class="gate" style="display:none;"></div>
+
+  <div id="app">
+    <div class="card">
+      <ol class="steps">
+        <li>Upload hieronder je document en geef aan welk resultaat je wilt.</li>
+        <li>Wij beoordelen je aanvraag en laten je weten of we hem accepteren.</li>
+        <li>Je krijgt eerst een <strong>voorbeeld dat bewust onleesbaar is</strong> (geblurd), zodat je ziet wat je krijgt.</li>
+        <li>Bevalt het? Betaal dan en download het volledige document via deze pagina.</li>
+      </ol>
+      <div class="price">Prijs: <span id="priceLabel"></span> per document</div>
+    </div>
+
+    <h2>Nieuwe aanvraag</h2>
+    <form id="reqForm" class="card" novalidate>
+      <label for="docFile">Document (PDF of Word, maximaal 5 MB)</label>
+      <input type="file" id="docFile" accept=".pdf,.doc,.docx,application/pdf">
+      <p class="hint">Bijvoorbeeld de statuten, de splitsingsakte of het huishoudelijk reglement. Verwijder waar mogelijk persoonsgegevens van individuele eigenaren (zoals namen en adressen) die voor de samenvatting niet nodig zijn.</p>
+
+      <label for="docWens">Welk resultaat wil je graag?</label>
+      <textarea id="docWens" maxlength="1000" placeholder="Bijvoorbeeld: een samenvatting van maximaal 2 pagina&#39;s in jip-en-janneketaal, met een overzicht van rechten en plichten van eigenaren."></textarea>
+      <p class="hint"><span id="wensCount">0</span> / 1000 tekens</p>
+
+      <label class="consent" for="aiConsent">
+        <input type="checkbox" id="aiConsent">
+        <span>Ik begrijp en ga ermee akkoord dat dit document <strong>met behulp van AI</strong> (Claude van Anthropic) wordt verwerkt.
+        Ik ben bevoegd om dit document aan te leveren en ik weet dat het document en het resultaat maximaal
+        <span id="retentionLabel">30</span> dagen worden bewaard. Zie het <a href="privacy.html" target="_blank" rel="noopener">privacybeleid</a>.</span>
+      </label>
+
+      <button type="submit" id="submitBtn">Aanvraag versturen</button>
+      <div class="msg" id="formMsg" role="status"></div>
+      <p class="disclaimer">
+        De samenvatting is een hulpmiddel en vervangt de officiële stukken niet. Voor rechten en plichten blijven de
+        statuten en het reglement zelf leidend. Zie de <a href="disclaimer.html" target="_blank" rel="noopener">disclaimer</a>.
+      </p>
+    </form>
+
+    <h2>Jouw aanvragen</h2>
+    <div id="reqList"><div class="card"><p class="meta" style="margin:0;">Bezig met laden...</p></div></div>
+  </div>
+</main>
+
+<footer>DIGIDAVE &middot; E-LEARNING VVE-BESTUUR<br>
+  <a href="privacy.html">Privacybeleid</a> &middot; <a href="disclaimer.html">Disclaimer</a>
+</footer>
+
+<script type="module">
+  import {
+    watchAuth, getVveDocForCurrentUser, createDocRequest, listMyDocRequests, downloadDocFile,
+    getDocServiceConfig, safeTikkieUrl, validateDocFile, DOC_STATUS_LABELS, logout
+  } from './assets/vve-auth.js?v50';
+  import { DOC_SERVICE_PRICE, PAYMENT_IBAN, PAYMENT_TNV } from './assets/firebase-config.js?v50';
+
+  const $ = (id) => document.getElementById(id);
+  const gate = $('gate'), app = $('app');
+  let svcCfg = { retentionDays: 30, tikkieLink: '', tikkieExpiresAt: '' };
+
+  $('priceLabel').textContent = DOC_SERVICE_PRICE;
+  $('logoutLink').addEventListener('click', function(e){ e.preventDefault(); logout(); });
+
+  function showGate(title, text, linkHref, linkText){
+    app.style.display = 'none';
+    gate.style.display = 'block';
+    gate.textContent = '';
+    const p1 = document.createElement('p');
+    p1.style.cssText = 'font-family:Fraunces,serif; font-size:19px; color:#2A2118; margin:0 0 8px;';
+    p1.textContent = title;
+    const p2 = document.createElement('p');
+    p2.textContent = text;
+    gate.appendChild(p1); gate.appendChild(p2);
+    if (linkHref) {
+      const a = document.createElement('a');
+      a.className = 'btn'; a.href = linkHref; a.textContent = linkText;
+      gate.appendChild(a);
+    }
+  }
+
+  function fmtDate(ts){
+    if (!ts || !ts.toDate) return '';
+    return ts.toDate().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function paymentBlock(req){
+    const box = document.createElement('div');
+    box.className = 'pay';
+    const l1 = document.createElement('div');
+    l1.append('Kosten: ');
+    const s1 = document.createElement('strong'); s1.textContent = DOC_SERVICE_PRICE; l1.appendChild(s1);
+    const l2 = document.createElement('div');
+    l2.append('Overmaken naar ');
+    const s2 = document.createElement('strong'); s2.textContent = PAYMENT_IBAN; l2.appendChild(s2);
+    l2.append(' t.n.v. ' + PAYMENT_TNV);
+    const l3 = document.createElement('div');
+    l3.append('Vermeld bij de betaling: ');
+    const s3 = document.createElement('strong'); s3.textContent = 'Documentdienst ' + req.id.slice(0, 6); l3.appendChild(s3);
+    box.appendChild(l1); box.appendChild(l2); box.appendChild(l3);
+
+    const url = safeTikkieUrl(svcCfg.tikkieLink);
+    const today = new Date().toISOString().slice(0, 10);
+    const tikkieOk = url && svcCfg.tikkieExpiresAt && svcCfg.tikkieExpiresAt >= today;
+    const l4 = document.createElement('div');
+    l4.style.marginTop = '8px';
+    if (tikkieOk) {
+      const a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'btn btn-ghost';
+      a.textContent = 'Betaal via Tikkie';
+      l4.appendChild(a);
+    } else {
+      l4.style.cssText = 'margin-top:8px; font-size:12.5px; color:#5A5040;';
+      l4.textContent = 'Een Tikkie-link is op dit moment niet beschikbaar; betalen kan via overmaken.';
+    }
+    box.appendChild(l4);
+    const note = document.createElement('div');
+    note.style.cssText = 'margin-top:8px; font-size:12.5px; color:#5A5040;';
+    note.textContent = 'Na ontvangst van je betaling schakelen we het volledige document voor je vrij en krijg je een mail.';
+    box.appendChild(note);
+    return box;
+  }
+
+  function downloadBtn(label, req, kind, count, name, ghost){
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (ghost) b.className = 'btn-ghost';
+    b.textContent = label;
+    b.addEventListener('click', async function(){
+      b.disabled = true;
+      const old = b.textContent;
+      b.textContent = 'Bezig...';
+      try { await downloadDocFile(req.id, kind, count, name); }
+      catch (e) { alert('Downloaden mislukt: ' + (e && e.message ? e.message : e)); }
+      finally { b.disabled = false; b.textContent = old; }
+    });
+    return b;
+  }
+
+  function renderReq(req){
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const head = document.createElement('div');
+    head.className = 'req-head';
+    const f = document.createElement('span'); f.className = 'req-file'; f.textContent = req.fileName || '(bestand)';
+    const badge = document.createElement('span');
+    badge.className = 'badge' + (req.status === 'betaald' ? ' good' : req.status === 'geweigerd' ? ' bad' : '');
+    badge.textContent = DOC_STATUS_LABELS[req.status] || req.status;
+    head.appendChild(f); head.appendChild(badge);
+    card.appendChild(head);
+
+    const meta = document.createElement('p');
+    meta.className = 'meta';
+    meta.textContent = 'Aangevraagd op ' + (fmtDate(req.createdAt) || '\u2026') +
+      (req.expiresAt ? ' \u00b7 beschikbaar tot ' + fmtDate(req.expiresAt) : '');
+    card.appendChild(meta);
+
+    const w = document.createElement('div');
+    w.className = 'wens';
+    w.textContent = req.wens || '';
+    card.appendChild(w);
+
+    if (req.status === 'geweigerd' && req.rejectReason) {
+      const r = document.createElement('p');
+      r.className = 'meta'; r.textContent = 'Toelichting: ' + req.rejectReason;
+      card.appendChild(r);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    if ((req.status === 'opgeleverd' || req.status === 'betaald') && req.previewChunks) {
+      actions.appendChild(downloadBtn('Download voorbeeld (geblurd)', req, 'preview', req.previewChunks, req.previewName || 'voorbeeld.pdf', true));
+    }
+    if (req.status === 'betaald' && req.paid === true && req.resultChunks) {
+      actions.appendChild(downloadBtn('Download volledig document', req, 'result', req.resultChunks, req.resultName || 'resultaat.pdf', false));
+    }
+    if (actions.childNodes.length) card.appendChild(actions);
+    if (req.status === 'opgeleverd') card.appendChild(paymentBlock(req));
+    return card;
+  }
+
+  async function loadRequests(){
+    const list = $('reqList');
+    list.textContent = '';
+    try {
+      const reqs = await listMyDocRequests();
+      if (!reqs.length) {
+        const c = document.createElement('div'); c.className = 'card';
+        const p = document.createElement('p'); p.className = 'meta'; p.style.margin = '0';
+        p.textContent = 'Je hebt nog geen aanvragen gedaan.';
+        c.appendChild(p); list.appendChild(c);
+        return;
+      }
+      reqs.forEach(function(r){ list.appendChild(renderReq(r)); });
+    } catch (e) {
+      const c = document.createElement('div'); c.className = 'card';
+      const p = document.createElement('p'); p.className = 'msg error'; p.textContent = 'Aanvragen laden mislukt.';
+      c.appendChild(p); list.appendChild(c);
+      console.warn('[vereenvoudigen] laden mislukt');
+    }
+  }
+
+  $('docWens').addEventListener('input', function(){ $('wensCount').textContent = this.value.length; });
+
+  $('reqForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const msg = $('formMsg');
+    msg.className = 'msg'; msg.textContent = '';
+    const btn = $('submitBtn');
+    const file = $('docFile').files[0];
+    try {
+      validateDocFile(file);
+      if (!$('docWens').value.trim()) throw new Error('Geef aan welk resultaat je wilt hebben.');
+      if (!$('aiConsent').checked) throw new Error('Vink aan dat je akkoord gaat met de verwerking door AI.');
+      btn.disabled = true; btn.textContent = 'Bezig met versturen...';
+      await createDocRequest(file, $('docWens').value, $('aiConsent').checked);
+      msg.className = 'msg ok';
+      msg.textContent = '\u2713 Aanvraag verstuurd \u2014 je krijgt een bevestiging per mail.';
+      $('reqForm').reset(); $('wensCount').textContent = '0';
+      await loadRequests();
+    } catch (err) {
+      msg.className = 'msg error';
+      msg.textContent = (err && err.message) ? err.message : 'Versturen mislukt. Probeer het later opnieuw.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Aanvraag versturen';
+    }
+  });
+
+  watchAuth(async function(user){
+    $('logoutLink').style.display = user ? 'inline' : 'none';
+    if (!user) {
+      showGate('Eerst inloggen', 'Deze dienst is er voor goedgekeurde VvE-accounts. Log in om een aanvraag te doen.', 'register.html', 'Inloggen');
+      return;
+    }
+    let vve = null;
+    try { vve = await getVveDocForCurrentUser(); } catch (e) { vve = null; }
+    if (!vve || vve.status !== 'approved') {
+      showGate('Nog niet goedgekeurd', 'Je account wacht nog op goedkeuring. Zodra dat is gebeurd kun je hier een aanvraag doen.', 'index.html', 'Naar het overzicht');
+      return;
+    }
+    gate.style.display = 'none';
+    app.style.display = 'block';
+    try {
+      svcCfg = await getDocServiceConfig();
+      $('retentionLabel').textContent = svcCfg.retentionDays;
+    } catch (e) { /* standaardwaarden */ }
+    await loadRequests();
+  });
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-<!-- fix 48 -->
+<!-- fix 50 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -104,7 +104,7 @@
 </div>
 
 <script type="module">
-  import { registerVve, loginVve, resetPasswordVve, watchAuth, getVveDocForCurrentUser, logout } from './assets/vve-auth.js?v48';
+  import { registerVve, loginVve, resetPasswordVve, watchAuth, getVveDocForCurrentUser, logout } from './assets/vve-auth.js?v50';
 
   const box = document.getElementById('box');
   const tabRegister = document.getElementById('tabRegister');
@@ -135,6 +135,9 @@
     var vve = await getVveDocForCurrentUser();
     var params = new URLSearchParams(window.location.search);
     var moduleSlug = params.get('module');
+    // URL-parameters zijn onbetrouwbaar: alleen een geldige modulenaam doorlaten (voorkomt XSS via ?module=...)
+    if (moduleSlug && !/^[a-z0-9-]+$/.test(moduleSlug)) moduleSlug = null;
+    function escHtml(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]; }); }
 
     if (!vve || vve.status !== 'approved') {
       box.innerHTML =
@@ -142,7 +145,7 @@
         '<div class="signed-in">' +
         '<div class="pending-badge">&#9203; In afwachting</div>' +
         '<h1>Nog niet goedgekeurd</h1>' +
-        '<p class="sub">Ingelogd als ' + user.email + '. Jullie aanvraag wordt nog bekeken \u2014 je ontvangt een bevestigingsmail zodra dit is goedgekeurd.</p>' +
+        '<p class="sub">Ingelogd als ' + escHtml(user.email) + '. Jullie aanvraag wordt nog bekeken \u2014 je ontvangt een bevestigingsmail zodra dit is goedgekeurd.</p>' +
         '<a class="back" href="#" id="logoutLink">Uitloggen</a>' +
         '</div>';
     } else {
@@ -151,7 +154,7 @@
         '<div class="eyebrow">Digidave &middot; E-learning VvE-bestuur</div>' +
         '<div class="signed-in">' +
         '<h1>Je bent ingelogd</h1>' +
-        '<p class="sub">Ingelogd als ' + user.email + '</p>' +
+        '<p class="sub">Ingelogd als ' + escHtml(user.email) + '</p>' +
         '<a class="btn" href="' + moduleLink + '">Ga verder</a>' +
         '<br><a class="back" href="#" id="logoutLink">Uitloggen</a>' +
         '</div>';

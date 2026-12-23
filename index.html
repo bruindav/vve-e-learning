@@ -1,4 +1,4 @@
-<!-- fix 48 -->
+<!-- fix 50 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -62,6 +62,22 @@
     color:var(--amber-deep); margin-bottom:12px; display:flex; align-items:center; gap:10px;
   }
   .route-label::after{content:""; flex:1; height:1px; background:var(--rule-soft);}
+
+
+  /* ---- extra dienst: documenten in simpele taal ---- */
+  .dienst-card{
+    display:block; text-decoration:none; color:inherit; margin:8px 0 40px; padding:24px 26px;
+    background:linear-gradient(180deg, #fff, var(--paper-dark)); border:1px solid var(--rule-soft); border-left:4px solid var(--amber);
+    border-radius:3px; box-shadow:0 1px 0 var(--rule-soft), 0 14px 30px -18px #00000080; transition:transform .15s ease;
+  }
+  .dienst-card:hover{transform:translateY(-2px);}
+  .dienst-card h3{font-size:20px; font-weight:600; margin:0 0 6px; overflow-wrap:anywhere;}
+  .dienst-card p{font-size:14px; color:var(--ink-fade); line-height:1.55; margin:0 0 12px; max-width:560px;}
+  .dienst-card .dienst-meta{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--amber-deep); display:flex; gap:18px; flex-wrap:wrap; margin-bottom:14px;}
+  .dienst-card .dienst-go{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:12.5px; font-weight:600; color:var(--ink-navy-deep);
+    background:var(--amber); padding:9px 16px; border-radius:2px;
+  }
 
   /* ---- clickable basis card ---- */
   .basis-card{
@@ -753,17 +769,20 @@
     <p>Begin altijd met de basismodule — die geeft elk bestuurslid hetzelfde fundament. Alle vijf verdiepingsmodules zijn direct te volgen, in de volgorde die voor jullie VvE het meest relevant is.</p>
   </div>
 
+  <div class="route-label">Extra dienst · los aan te vragen</div>
+  <a class="dienst-card" href="vereenvoudigen.html">
+    <h3>Statuten en reglement in simpele taal</h3>
+    <p>Stuur de statuten, splitsingsakte of het huishoudelijk reglement van jullie VvE in en geef aan wat je wilt weten. Je ontvangt eerst een voorbeeld; bevalt het, dan krijg je het volledige document in begrijpelijke taal. Het document wordt met behulp van AI verwerkt.</p>
+    <div class="dienst-meta"><span>&euro;65 per document</span><span>Alleen voor ingelogde VvE&rsquo;s</span></div>
+    <span class="dienst-go">Aanvraag doen &rarr;</span>
+  </a>
+
   <div class="route-label">In ontwikkeling · binnenkort beschikbaar</div>
   <div class="future-grid">
     <div class="future-item">
       <span class="future-tag">Losse dienst</span>
       <h4>Verzekeringspolis vereenvoudigd</h4>
       <p>Stuur de polis van de opstalverzekering in, en ontvang een leesbare samenvatting van wat wel en niet gedekt is.</p>
-    </div>
-    <div class="future-item">
-      <span class="future-tag">Losse dienst</span>
-      <h4>Statuten in jip-en-janneketaal</h4>
-      <p>De splitsingsakte of statuten van jullie VvE herschreven in begrijpelijke taal, zodat elk bestuurslid ze kan doorgronden zonder juridische achtergrond.</p>
     </div>
   </div>
 </main>
@@ -773,8 +792,8 @@
 </footer>
 
 <script type="module">
-  import { watchAuth, getVveDocForCurrentUser, getGroupForCurrentUser, sendModuleRequestEmail, getTikkieConfig, isTikkieValid, logout } from './assets/vve-auth.js?v48';
-  import { PAYMENT_IBAN, PAYMENT_TNV, PAYMENT_PRICE } from './assets/firebase-config.js?v48';
+  import { watchAuth, getVveDocForCurrentUser, getGroupForCurrentUser, sendModuleRequestEmail, getTikkieConfig, isTikkieValid, logout } from './assets/vve-auth.js?v50';
+  import { PAYMENT_IBAN, PAYMENT_TNV, PAYMENT_PRICE } from './assets/firebase-config.js?v50';
 
   function updateLoginStatus(user, vve){
     var link = document.getElementById('loginStatusLink');

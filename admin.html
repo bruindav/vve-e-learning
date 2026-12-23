@@ -1,4 +1,4 @@
-<!-- fix 48 -->
+<!-- fix 50 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -124,6 +124,23 @@
     <span id="tikkieSaveMsg" style="margin-left:10px; font-size:12.5px; color:var(--credit); display:none;">&#10003; Opgeslagen</span>
   </div>
 
+  <h2>Documentdienst</h2>
+  <p class="section-sub">Aanvragen voor &lsquo;Statuten en reglement in simpele taal&rsquo;. Bestanden staan in Firestore en worden na de bewaartermijn opgeschoond.</p>
+  <div class="vve-card" style="padding:20px 22px;">
+    <label style="display:block; font-size:12.5px; font-weight:600; margin-bottom:6px;">Bewaartermijn (dagen)</label>
+    <input type="number" id="docRetention" min="1" max="365" value="30" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--rule-soft); border-radius:3px; font-size:14px; margin-bottom:14px;">
+    <label style="display:block; font-size:12.5px; font-weight:600; margin-bottom:6px;">Tikkie-link voor de documentdienst (&euro;65)</label>
+    <input type="url" id="docTikkieLink" placeholder="https://tikkie.me/pay/..." style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--rule-soft); border-radius:3px; font-size:14px; margin-bottom:14px;">
+    <label style="display:block; font-size:12.5px; font-weight:600; margin-bottom:6px;">Tikkie geldig t/m</label>
+    <input type="date" id="docTikkieExpiry" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--rule-soft); border-radius:3px; font-size:14px; margin-bottom:14px;">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <button type="button" id="docCfgSaveBtn">Opslaan</button>
+      <button type="button" id="docSweepBtn" class="delete-btn" style="padding:10px 14px;">Nu opschonen (verlopen aanvragen)</button>
+      <span id="docCfgMsg" style="font-size:12.5px; color:var(--credit); display:none;"></span>
+    </div>
+  </div>
+  <div id="docList" style="margin-top:14px;"><div class="empty">Bezig met laden...</div></div>
+
   <h2>Modulegebruik</h2>
   <p class="section-sub">Per module: toegekend / gestart / afgerond, bij goedgekeurde VvE's. Geen namen, alleen totalen.</p>
   <div class="stats-card"><div id="statsList"><div class="empty">Bezig met laden...</div></div></div>
@@ -141,9 +158,20 @@
   import {
     auth, watchAuth, adminSignInWithGoogle, getAllVves, getAllGroups, suggestGroupCode,
     approveVveNewGroup, approveVveLinkGroup, confirmGroupModuleAccess, unlinkVveFromGroup,
-    deleteVve, getTikkieConfig, setTikkieConfig, logout
-  } from './assets/vve-auth.js?v48';
-  import { ADMIN_EMAIL, ALL_MODULES } from './assets/firebase-config.js?v48';
+    deleteVve, getTikkieConfig, setTikkieConfig, logout,
+    getAllDocRequests, decideDocRequest, deliverDocRequest, markDocRequestPaid, deleteDocRequest,
+    sweepExpiredDocRequests, downloadDocFile, getDocServiceConfig, setDocServiceConfig, safeTikkieUrl,
+    DOC_STATUS_LABELS
+  } from './assets/vve-auth.js?v50';
+  import { ADMIN_EMAIL, ALL_MODULES } from './assets/firebase-config.js?v50';
+
+  // Beveiliging: alle door gebruikers ingevoerde tekst (naam, e-mail) wordt ge\u00ebscaped
+  // voordat die in innerHTML terechtkomt (voorkomt stored XSS).
+  function esc(v){
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function(ch){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+    });
+  }
 
   const loginWrap = document.getElementById('loginWrap');
   const main = document.getElementById('main');
@@ -216,8 +244,8 @@
     head.className = 'vve-head';
     head.innerHTML =
       '<span class="chevron">\u25b8</span>' +
-      '<span class="vve-name">' + (vve.naam || '(naam onbekend)') + '</span>' +
-      '<span class="vve-email">' + vve.email + '</span>' +
+      '<span class="vve-name">' + esc(vve.naam || '(naam onbekend)') + '</span>' +
+      '<span class="vve-email">' + esc(vve.email) + '</span>' +
       '<span class="status-badge pending">Wachtend</span>' +
       '<button type="button" class="delete-btn">Verwijderen</button>';
     card.appendChild(head);
@@ -376,8 +404,8 @@
     head.className = 'vve-head';
     head.innerHTML =
       '<span class="chevron">\u25b8</span>' +
-      '<span class="vve-name">' + (group.naam || '(naam onbekend)') + '</span>' +
-      '<span class="vve-email">' + (group.code || '') + '</span>' +
+      '<span class="vve-name">' + esc(group.naam || '(naam onbekend)') + '</span>' +
+      '<span class="vve-email">' + esc(group.code || '') + '</span>' +
       '<span class="status-badge approved">' + members.length + ' account' + (members.length === 1 ? '' : 's') + '</span>';
     card.appendChild(head);
 
@@ -587,8 +615,8 @@
     head.className = 'vve-head';
     head.style.cursor = 'default';
     head.innerHTML =
-      '<span class="vve-name">' + (vve.naam || '(naam onbekend)') + '</span>' +
-      '<span class="vve-email">' + vve.email + '</span>' +
+      '<span class="vve-name">' + esc(vve.naam || '(naam onbekend)') + '</span>' +
+      '<span class="vve-email">' + esc(vve.email) + '</span>' +
       '<span class="status-badge pending">Nog niet gekoppeld</span>';
     card.appendChild(head);
 
@@ -651,7 +679,7 @@
       row.style.gap = '4px';
       row.innerHTML =
         '<div style="display:flex; justify-content:space-between; font-size:12.5px;">' +
-          '<span>' + c.title + '</span>' +
+          '<span>' + esc(c.title) + '</span>' +
           '<span class="stats-count" style="flex:none;">' + c.toegekend + ' / ' + c.gestart + ' / ' + c.afgerond + '</span>' +
         '</div>' +
         '<div class="stats-bar-track" style="display:flex; overflow:hidden;">' +
@@ -700,6 +728,164 @@
     };
   }
 
+  // ======================= Documentdienst =======================
+  function fmtTs(ts){
+    if (!ts || !ts.toDate) return '';
+    return ts.toDate().toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function mkBtn(label, cls, fn){
+    var b = document.createElement('button');
+    b.type = 'button';
+    if (cls) b.className = cls;
+    b.textContent = label;
+    b.addEventListener('click', async function(e){
+      e.stopPropagation();
+      b.disabled = true;
+      var old = b.textContent;
+      b.textContent = 'Bezig...';
+      try { await fn(); }
+      catch (err) { alert('Mislukt: ' + (err && err.message ? err.message : err)); }
+      finally { b.disabled = false; b.textContent = old; }
+    });
+    return b;
+  }
+
+  function line(label, value){
+    var p = document.createElement('p');
+    p.style.cssText = 'font-size:13px; margin:0 0 6px; overflow-wrap:anywhere;';
+    var l = document.createElement('strong'); l.textContent = label + ' ';
+    p.appendChild(l);
+    p.appendChild(document.createTextNode(value));
+    return p;
+  }
+
+  function renderDocCard(req){
+    var card = document.createElement('div');
+    card.className = 'vve-card' + (req.status === 'aangevraagd' ? ' pending' : '');
+    var head = document.createElement('div');
+    head.className = 'vve-head';
+    var chev = document.createElement('span'); chev.className = 'chevron'; chev.textContent = '\u25b8';
+    var nm = document.createElement('span'); nm.className = 'vve-name'; nm.textContent = req.vveNaam || '(naam onbekend)';
+    var em = document.createElement('span'); em.className = 'vve-email'; em.textContent = req.fileName || '';
+    var bd = document.createElement('span');
+    bd.className = 'status-badge ' + (req.status === 'betaald' ? 'approved' : 'pending');
+    bd.textContent = DOC_STATUS_LABELS[req.status] || req.status;
+    head.appendChild(chev); head.appendChild(nm); head.appendChild(em); head.appendChild(bd);
+    card.appendChild(head);
+
+    var body = document.createElement('div'); body.className = 'vve-body';
+    var inner = document.createElement('div'); inner.className = 'vve-body-inner';
+    body.appendChild(inner); card.appendChild(body);
+
+    inner.appendChild(line('Aanvrager:', req.requesterEmail || ''));
+    inner.appendChild(line('Aangevraagd:', fmtTs(req.createdAt) + (req.expiresAt ? ' \u00b7 verloopt ' + fmtTs(req.expiresAt) : '')));
+    inner.appendChild(line('Gewenst resultaat:', req.wens || ''));
+    inner.appendChild(line('AI-verklaring:', req.aiConsent === true ? 'afgegeven' : 'ONTBREEKT'));
+
+    var actions = document.createElement('div');
+    actions.style.cssText = 'display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;';
+
+    actions.appendChild(mkBtn('Download origineel', 'delete-btn', function(){
+      return downloadDocFile(req.id, 'source', req.chunkCount, req.fileName);
+    }));
+
+    if (req.status === 'aangevraagd') {
+      actions.appendChild(mkBtn('Accepteren', '', async function(){
+        await decideDocRequest(req, true); await renderDocs();
+      }));
+      actions.appendChild(mkBtn('Weigeren', 'delete-btn', async function(){
+        var reason = window.prompt('Reden (wordt aan de VvE gemaild, optioneel):', '');
+        if (reason === null) return;
+        await decideDocRequest(req, false, reason); await renderDocs();
+      }));
+    }
+
+    if (req.status === 'geaccepteerd' || req.status === 'opgeleverd') {
+      var up = document.createElement('div');
+      up.style.cssText = 'flex-basis:100%; margin-top:6px; padding-top:12px; border-top:1px dashed var(--rule-soft);';
+      var l1 = document.createElement('label'); l1.textContent = 'Geblurde preview (PDF/Word, max 5 MB)';
+      l1.style.cssText = 'display:block; font-size:12.5px; font-weight:600; margin-bottom:4px;';
+      var f1 = document.createElement('input'); f1.type = 'file'; f1.accept = '.pdf,.doc,.docx';
+      f1.style.cssText = 'display:block; margin-bottom:10px;';
+      var l2 = document.createElement('label'); l2.textContent = 'Volledig resultaat (PDF/Word, max 5 MB)';
+      l2.style.cssText = 'display:block; font-size:12.5px; font-weight:600; margin-bottom:4px;';
+      var f2 = document.createElement('input'); f2.type = 'file'; f2.accept = '.pdf,.doc,.docx';
+      f2.style.cssText = 'display:block; margin-bottom:10px;';
+      up.appendChild(l1); up.appendChild(f1); up.appendChild(l2); up.appendChild(f2);
+      up.appendChild(mkBtn(req.status === 'opgeleverd' ? 'Opnieuw opleveren (mail naar VvE)' : 'Opleveren (mail naar VvE)', '', async function(){
+        if (!f1.files[0] || !f2.files[0]) throw new Error('Kies zowel de preview als het volledige resultaat.');
+        await deliverDocRequest(req, f1.files[0], f2.files[0]); await renderDocs();
+      }));
+      actions.appendChild(up);
+    }
+
+    if (req.status === 'opgeleverd') {
+      actions.appendChild(mkBtn('Markeer als betaald', '', async function(){
+        if (!window.confirm('Betaling van ' + (req.vveNaam || req.requesterEmail) + ' ontvangen? Het volledige document wordt dan vrijgegeven en de VvE krijgt een mail.')) return;
+        await markDocRequestPaid(req); await renderDocs();
+      }));
+    }
+
+    actions.appendChild(mkBtn('Verwijderen', 'delete-btn', async function(){
+      if (!window.confirm('Aanvraag en alle bijbehorende bestanden definitief verwijderen?')) return;
+      await deleteDocRequest(req.id); await renderDocs();
+    }));
+    inner.appendChild(actions);
+    makeCollapsible(card, head, body);
+    return card;
+  }
+
+  async function renderDocs(){
+    var list = document.getElementById('docList');
+    try {
+      var reqs = await getAllDocRequests();
+      list.textContent = '';
+      if (openCard && !openCard.isConnected) openCard = null;
+      if (!reqs.length) {
+        var e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Nog geen aanvragen.';
+        list.appendChild(e); return;
+      }
+      reqs.forEach(function(r){ list.appendChild(renderDocCard(r)); });
+    } catch (err) {
+      list.textContent = '';
+      var e2 = document.createElement('div'); e2.className = 'empty';
+      e2.textContent = 'Laden van aanvragen mislukt: ' + (err && err.message ? err.message : err);
+      list.appendChild(e2);
+    }
+  }
+
+  async function initDocService(){
+    var ret = document.getElementById('docRetention');
+    var link = document.getElementById('docTikkieLink');
+    var exp = document.getElementById('docTikkieExpiry');
+    var msg = document.getElementById('docCfgMsg');
+    function flash(t){ msg.textContent = t; msg.style.display = 'inline'; setTimeout(function(){ msg.style.display = 'none'; }, 4000); }
+    try {
+      var cfg = await getDocServiceConfig();
+      ret.value = cfg.retentionDays; link.value = cfg.tikkieLink; exp.value = cfg.tikkieExpiresAt;
+    } catch (e) { console.warn('[admin] docService-config laden mislukt'); }
+
+    document.getElementById('docCfgSaveBtn').onclick = async function(){
+      var url = link.value.trim();
+      if (url && !safeTikkieUrl(url)) { alert('Dit lijkt geen geldige Tikkie-link (https://tikkie.me/...).'); return; }
+      try {
+        var days = await setDocServiceConfig({ retentionDays: ret.value, tikkieLink: url, tikkieExpiresAt: exp.value });
+        ret.value = days;
+        flash('\u2713 Opgeslagen');
+      } catch (err) { alert('Opslaan mislukt: ' + (err && err.message ? err.message : err)); }
+    };
+    document.getElementById('docSweepBtn').onclick = async function(){
+      if (!window.confirm('Alle aanvragen waarvan de bewaartermijn is verstreken definitief verwijderen?')) return;
+      try {
+        var n = await sweepExpiredDocRequests();
+        flash(n + ' aanvra' + (n === 1 ? 'ag' : 'gen') + ' opgeschoond');
+        await renderDocs();
+      } catch (err) { alert('Opschonen mislukt: ' + (err && err.message ? err.message : err)); }
+    };
+    await renderDocs();
+  }
+
   watchAuth(function(user){
     if (user && user.email === ADMIN_EMAIL) {
       loginWrap.style.display = 'none';
@@ -708,6 +894,7 @@
       switchAccountLink.style.display = 'none';
       renderAll();
       initTikkieForm();
+      initDocService();
     } else if (user) {
       // Let op: bewust GEEN logout() hier. Firebase-sessies zijn gedeeld over alle
       // tabbladen van dezelfde browser; een uitlog hier zou ook een actieve VvE-sessie

@@ -1,4 +1,4 @@
-// fix 48
+// fix 50
 // Gedeelde Firebase Authentication + Firestore helpers.
 // Patroon: registratie met e-mail/wachtwoord -> pending-status -> admin keurt goed en
 // wijst modules toe -> bevestigingsmail bij registratie én bij goedkeuring (via EmailJS).
@@ -23,7 +23,11 @@ import {
   deleteDoc,
   collection,
   getDocs,
+  query,
+  where,
+  writeBatch,
   serverTimestamp,
+  Timestamp,
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import {
   firebaseConfig,
@@ -32,7 +36,11 @@ import {
   EMAILJS_TEMPLATE_ID,
   ALL_MODULES,
   ADMIN_EMAIL,
-} from "./firebase-config.js?v48";
+  DOC_SERVICE_PRICE,
+  DOC_MAX_BYTES,
+  PAYMENT_IBAN,
+  PAYMENT_TNV,
+} from "./firebase-config.js?v50";
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -273,6 +281,344 @@ export function isTikkieValid(cfg) {
   return cfg.expiresAt >= today;
 }
 
+// ======================= Documentdienst (statuten/reglement in simpele taal) =======================
+// Opslag zonder Firebase Storage: het bestand wordt als base64 in stukjes (chunks) van max. 720.000
+// tekens in de subcollectie docRequests/{id}/chunks bewaard (Firestore-limiet is 1 MiB per document).
+// Wie wat mag lezen is geregeld in firestore.rules — de volledige uitkomst is pas leesbaar nadat de
+// beheerder 'paid' op true heeft gezet; een voorbeeld (geblurde preview) eerder.
+
+const DOC_CHUNK_CHARS = 720000; // deelbaar door 4
+const DOC_MAX_CHUNKS = 10;
+const DOC_ALLOWED_EXT = ["pdf", "doc", "docx"];
+const DOC_ALLOWED_MIME = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+
+export const DOC_STATUS_LABELS = {
+  aangevraagd: "Aangevraagd",
+  geaccepteerd: "Geaccepteerd \u2014 in behandeling",
+  geweigerd: "Niet geaccepteerd",
+  opgeleverd: "Voorbeeld klaar \u2014 betaling open",
+  betaald: "Betaald \u2014 volledig document beschikbaar",
+};
+
+function _fileExt(name) {
+  const m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+
+export function validateDocFile(file) {
+  if (!file) throw new Error("Kies eerst een bestand.");
+  if (file.size <= 0) throw new Error("Het bestand is leeg.");
+  if (file.size > DOC_MAX_BYTES) throw new Error("Het bestand is te groot (maximaal 5 MB).");
+  const ext = _fileExt(file.name);
+  if (!DOC_ALLOWED_EXT.includes(ext)) throw new Error("Alleen PDF- of Word-bestanden (.pdf, .doc, .docx) zijn toegestaan.");
+  if (file.type && !DOC_ALLOWED_MIME.includes(file.type)) throw new Error("Dit bestandstype wordt niet ondersteund.");
+}
+
+function _safeFileName(name) {
+  // Alleen letters, cijfers, spaties en . _ - ; alles anders vervalt. Max 120 tekens.
+  const cleaned = String(name || "document").replace(/[^\p{L}\p{N} ._-]/gu, "").trim();
+  return (cleaned || "document").slice(0, 120);
+}
+
+function _readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Het bestand kon niet worden gelezen."));
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function _fileToChunks(file) {
+  const b64 = await _readAsBase64(file);
+  const chunks = [];
+  for (let i = 0; i < b64.length; i += DOC_CHUNK_CHARS) chunks.push(b64.slice(i, i + DOC_CHUNK_CHARS));
+  if (chunks.length > DOC_MAX_CHUNKS) throw new Error("Het bestand is te groot (maximaal 5 MB).");
+  return chunks;
+}
+
+async function _readChunks(requestId, kind, count) {
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    const snap = await getDoc(doc(db, "docRequests", requestId, "chunks", kind + "-" + i));
+    if (!snap.exists()) throw new Error("Het bestand is niet compleet of is al verwijderd.");
+    parts.push(snap.data().data);
+  }
+  return parts.join("");
+}
+
+function _triggerDownload(b64, fileName, mime) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime || "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function _mimeForName(name) {
+  const ext = _fileExt(name);
+  if (ext === "pdf") return "application/pdf";
+  if (ext === "doc") return "application/msword";
+  if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  return "application/octet-stream";
+}
+
+/** Download een bestand (kind: 'source' | 'preview' | 'result') van een aanvraag. */
+export async function downloadDocFile(requestId, kind, count, fileName) {
+  const b64 = await _readChunks(requestId, kind, count);
+  _triggerDownload(b64, _safeFileName(fileName), _mimeForName(fileName));
+}
+
+export async function getDocServiceConfig() {
+  const snap = await getDoc(doc(db, "config", "docService"));
+  const d = snap.exists() ? snap.data() : {};
+  return {
+    retentionDays: Number.isFinite(d.retentionDays) ? d.retentionDays : 30,
+    tikkieLink: d.tikkieLink || "",
+    tikkieExpiresAt: d.tikkieExpiresAt || "",
+  };
+}
+
+export async function setDocServiceConfig(cfg) {
+  const days = Math.max(1, Math.min(365, parseInt(cfg.retentionDays, 10) || 30));
+  await setDoc(doc(db, "config", "docService"), {
+    retentionDays: days,
+    tikkieLink: cfg.tikkieLink || "",
+    tikkieExpiresAt: cfg.tikkieExpiresAt || "",
+  });
+  return days;
+}
+
+/** Alleen echte Tikkie-links tonen (voorkomt bv. een javascript:-link in een href). */
+export function safeTikkieUrl(link) {
+  try {
+    const u = new URL(link);
+    return u.protocol === "https:" && /(^|\.)tikkie\.me$/i.test(u.hostname) ? u.href : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+/** Een goedgekeurde VvE dient een aanvraag in (document + gewenst resultaat). */
+export async function createDocRequest(file, wens, aiConsent) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Je bent niet ingelogd.");
+  if (aiConsent !== true) throw new Error("Je moet akkoord gaan met de verwerking door AI.");
+  validateDocFile(file);
+  const wensClean = String(wens || "").trim();
+  if (!wensClean) throw new Error("Geef aan welk resultaat je wilt hebben.");
+  if (wensClean.length > 1000) throw new Error("Het gewenste resultaat is te lang (maximaal 1000 tekens).");
+
+  const vve = await getVveDocForCurrentUser();
+  if (!vve || vve.status !== "approved" || !vve.groupId) throw new Error("Alleen goedgekeurde accounts kunnen een aanvraag doen.");
+  const group = await getGroupForCurrentUser();
+
+  const chunks = await _fileToChunks(file);
+  const reqRef = doc(collection(db, "docRequests"));
+  const batch = writeBatch(db);
+  batch.set(reqRef, {
+    requesterUid: user.uid,
+    requesterEmail: user.email,
+    vveNaam: (group && group.naam) || vve.naam || "",
+    groupId: vve.groupId,
+    wens: wensClean,
+    fileName: _safeFileName(file.name),
+    fileSize: file.size,
+    chunkCount: chunks.length,
+    aiConsent: true,
+    status: "aangevraagd",
+    paid: false,
+    createdAt: serverTimestamp(),
+  });
+  chunks.forEach((data, i) => {
+    batch.set(doc(db, "docRequests", reqRef.id, "chunks", "source-" + i), { kind: "source", i: i, data: data });
+  });
+  await batch.commit();
+
+  await sendDocRequestEmails(user.email, vve.naam, (group && group.naam) || vve.naam, _safeFileName(file.name), wensClean);
+  return reqRef.id;
+}
+
+export async function listMyDocRequests() {
+  const user = auth.currentUser;
+  if (!user) return [];
+  const snap = await getDocs(query(collection(db, "docRequests"), where("requesterUid", "==", user.uid)));
+  const out = [];
+  snap.forEach((d) => out.push({ id: d.id, ...d.data() }));
+  out.sort((a, b) => (b.createdAt ? b.createdAt.toMillis() : 0) - (a.createdAt ? a.createdAt.toMillis() : 0));
+  return out;
+}
+
+// ---- beheerder ----
+
+export async function getAllDocRequests() {
+  const snap = await getDocs(collection(db, "docRequests"));
+  const out = [];
+  snap.forEach((d) => out.push({ id: d.id, ...d.data() }));
+  out.sort((a, b) => (b.createdAt ? b.createdAt.toMillis() : 0) - (a.createdAt ? a.createdAt.toMillis() : 0));
+  return out;
+}
+
+export async function decideDocRequest(req, accepted, reason) {
+  await updateDoc(doc(db, "docRequests", req.id), accepted
+    ? { status: "geaccepteerd" }
+    : { status: "geweigerd", rejectReason: String(reason || "").slice(0, 500) });
+  await sendDocDecisionEmail(req.requesterEmail, req.vveNaam, req.fileName, accepted, reason);
+}
+
+async function _replaceChunks(requestId, kind, file) {
+  const chunks = await _fileToChunks(file);
+  const batch = writeBatch(db);
+  chunks.forEach((data, i) => {
+    batch.set(doc(db, "docRequests", requestId, "chunks", kind + "-" + i), { kind: kind, i: i, data: data });
+  });
+  // Resten van een eerdere, grotere upload opruimen
+  for (let i = chunks.length; i < DOC_MAX_CHUNKS; i++) {
+    batch.delete(doc(db, "docRequests", requestId, "chunks", kind + "-" + i));
+  }
+  await batch.commit();
+  return chunks.length;
+}
+
+/** Beheerder levert op: geblurde preview + volledig resultaat. Mail naar de VvE. */
+export async function deliverDocRequest(req, previewFile, resultFile) {
+  validateDocFile(previewFile);
+  validateDocFile(resultFile);
+  const cfg = await getDocServiceConfig();
+  const previewChunks = await _replaceChunks(req.id, "preview", previewFile);
+  const resultChunks = await _replaceChunks(req.id, "result", resultFile);
+  const now = Date.now();
+  await updateDoc(doc(db, "docRequests", req.id), {
+    status: "opgeleverd",
+    previewChunks: previewChunks,
+    previewName: _safeFileName(previewFile.name),
+    resultChunks: resultChunks,
+    resultName: _safeFileName(resultFile.name),
+    deliveredAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(now + cfg.retentionDays * 86400000),
+  });
+  await sendDocDeliveredEmail(req.requesterEmail, req.vveNaam, req.fileName);
+}
+
+export async function markDocRequestPaid(req) {
+  const cfg = await getDocServiceConfig();
+  await updateDoc(doc(db, "docRequests", req.id), {
+    paid: true,
+    status: "betaald",
+    paidAt: serverTimestamp(),
+    // Na betaling opnieuw de volledige bewaartermijn om te downloaden
+    expiresAt: Timestamp.fromMillis(Date.now() + cfg.retentionDays * 86400000),
+  });
+  await sendDocPaidEmail(req.requesterEmail, req.vveNaam, req.fileName, cfg.retentionDays);
+}
+
+export async function deleteDocRequest(requestId) {
+  const chunkSnap = await getDocs(collection(db, "docRequests", requestId, "chunks"));
+  let batch = writeBatch(db);
+  let n = 0;
+  for (const d of chunkSnap.docs) {
+    batch.delete(d.ref);
+    if (++n % 400 === 0) { await batch.commit(); batch = writeBatch(db); }
+  }
+  await batch.commit();
+  await deleteDoc(doc(db, "docRequests", requestId));
+}
+
+/** Verwijdert alle aanvragen (+ bestanden) waarvan de bewaartermijn is verstreken. */
+export async function sweepExpiredDocRequests() {
+  const cfg = await getDocServiceConfig();
+  const all = await getAllDocRequests();
+  const now = Date.now();
+  let removed = 0;
+  for (const r of all) {
+    const exp = r.expiresAt
+      ? r.expiresAt.toMillis()
+      : (r.createdAt ? r.createdAt.toMillis() + cfg.retentionDays * 86400000 : null);
+    if (exp !== null && exp < now) {
+      await deleteDocRequest(r.id);
+      removed++;
+    }
+  }
+  return removed;
+}
+
+function _docPageLink() {
+  return window.location.origin + window.location.pathname.replace(/[^/]*$/, "") + "vereenvoudigen.html";
+}
+
+async function _sendDocMail(to, toName, subject, body, label) {
+  if (EMAILJS_SERVICE_ID === "VUL_IN" || !to) return;
+  try {
+    await _loadEmailJs();
+    await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+      email: to,
+      to_name: toName || to,
+      email_subject: subject,
+      email_body: body,
+    });
+  } catch (e) {
+    console.error("[vve-auth] " + label + " mislukt:", e);
+  }
+}
+
+export async function sendDocRequestEmails(email, naam, vveNaam, fileName, wens) {
+  await _sendDocMail(ADMIN_EMAIL, "Dave", "Nieuwe aanvraag documentdienst \u2014 VvE e-learning",
+    "Er is een aanvraag binnengekomen voor 'Statuten en reglement in simpele taal':\n\n" +
+    "VvE: " + (vveNaam || "(niet ingevuld)") + "\n" +
+    "E-mail: " + email + "\n" +
+    "Bestand: " + fileName + "\n\n" +
+    "Gewenst resultaat:\n" + wens + "\n\n" +
+    "Beoordeel de aanvraag in het beheerscherm:\n" + _adminLink(), "beheer-notificatie documentaanvraag");
+  await _sendDocMail(email, naam, "Aanvraag ontvangen \u2014 statuten en reglement in simpele taal",
+    "Bedankt voor je aanvraag! We hebben je document '" + fileName + "' ontvangen.\n\n" +
+    "Zodra we de aanvraag hebben beoordeeld, krijg je bericht. Het document wordt verwerkt met behulp van AI, zoals je bij de aanvraag hebt aangegeven. " +
+    "Je betaalt (" + DOC_SERVICE_PRICE + ") pas nadat je een voorbeeld hebt gezien.\n\n" +
+    "Je volgt de status hier:\n" + _docPageLink(), "bevestiging documentaanvraag");
+}
+
+export async function sendDocDecisionEmail(email, naam, fileName, accepted, reason) {
+  if (accepted) {
+    await _sendDocMail(email, naam, "Je aanvraag is geaccepteerd \u2014 VvE e-learning",
+      "Goed nieuws: we gaan aan de slag met je document '" + fileName + "'.\n\n" +
+      "Je ontvangt een bericht zodra het voorbeeld klaarstaat.\n\n" + _docPageLink(), "acceptatiemail");
+  } else {
+    await _sendDocMail(email, naam, "Over je aanvraag \u2014 VvE e-learning",
+      "Helaas kunnen we je aanvraag voor '" + fileName + "' niet in behandeling nemen." +
+      (reason ? "\n\nToelichting:\n" + reason : "") +
+      "\n\nHeb je vragen? Reageer gerust op deze mail.", "weigeringsmail");
+  }
+}
+
+export async function sendDocDeliveredEmail(email, naam, fileName) {
+  await _sendDocMail(email, naam, "Je voorbeeld staat klaar \u2014 VvE e-learning",
+    "Het voorbeeld van je document '" + fileName + "' staat klaar. Het voorbeeld is bewust onleesbaar gemaakt, zodat je kunt zien wat je krijgt.\n\n" +
+    "Bevalt het? Maak " + DOC_SERVICE_PRICE + " over naar " + PAYMENT_IBAN + " t.n.v. " + PAYMENT_TNV +
+    ", of betaal via de Tikkie-link op de pagina. Zodra de betaling binnen is, schakelen we het volledige document voor je vrij.\n\n" +
+    _docPageLink(), "opleveringsmail");
+}
+
+export async function sendDocPaidEmail(email, naam, fileName, retentionDays) {
+  await _sendDocMail(email, naam, "Je document is beschikbaar \u2014 VvE e-learning",
+    "Bedankt voor je betaling! Je volledige document staat klaar om te downloaden.\n\n" +
+    "Download het binnen " + retentionDays + " dagen \u2014 daarna wordt het uit veiligheids- en privacyoverwegingen verwijderd.\n\n" +
+    "Let op: de samenvatting is een hulpmiddel en vervangt de officiële stukken niet. Voor rechten en plichten blijven de statuten en het reglement zelf leidend.\n\n" +
+    _docPageLink(), "betaalbevestiging documentdienst");
+}
+
 // ======================= EmailJS bevestigingsmails =======================
 
 function _loginLink() {
@@ -287,7 +633,8 @@ function _loadEmailJs() {
   if (window.emailjs) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";
+    // Zelf gehost (vaste versie 4.4.1) i.p.v. via een CDN: geen externe afhankelijkheid, geen SRI-risico.
+    script.src = new URL("./vendor/emailjs-browser-4.4.1.min.js", import.meta.url).href;
     script.onload = () => {
       window.emailjs.init(EMAILJS_PUBLIC_KEY);
       resolve();

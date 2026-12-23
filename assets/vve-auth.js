@@ -1,4 +1,4 @@
-// fix 50
+// fix 51
 // Gedeelde Firebase Authentication + Firestore helpers.
 // Patroon: registratie met e-mail/wachtwoord -> pending-status -> admin keurt goed en
 // wijst modules toe -> bevestigingsmail bij registratie én bij goedkeuring (via EmailJS).
@@ -40,7 +40,7 @@ import {
   DOC_MAX_BYTES,
   PAYMENT_IBAN,
   PAYMENT_TNV,
-} from "./firebase-config.js?v50";
+} from "./firebase-config.js?v51";
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -285,7 +285,7 @@ export function isTikkieValid(cfg) {
 // Opslag zonder Firebase Storage: het bestand wordt als base64 in stukjes (chunks) van max. 720.000
 // tekens in de subcollectie docRequests/{id}/chunks bewaard (Firestore-limiet is 1 MiB per document).
 // Wie wat mag lezen is geregeld in firestore.rules — de volledige uitkomst is pas leesbaar nadat de
-// beheerder 'paid' op true heeft gezet; een voorbeeld (geblurde preview) eerder.
+// beheerder 'paid' op true heeft gezet; een voorbeeld (deels geblurde preview) eerder.
 
 const DOC_CHUNK_CHARS = 720000; // deelbaar door 4
 const DOC_MAX_CHUNKS = 10;
@@ -419,9 +419,9 @@ export async function createDocRequest(file, wens, aiConsent) {
   if (!user) throw new Error("Je bent niet ingelogd.");
   if (aiConsent !== true) throw new Error("Je moet akkoord gaan met de verwerking door AI.");
   validateDocFile(file);
-  const wensClean = String(wens || "").trim();
-  if (!wensClean) throw new Error("Geef aan welk resultaat je wilt hebben.");
-  if (wensClean.length > 1000) throw new Error("Het gewenste resultaat is te lang (maximaal 1000 tekens).");
+  // Aanvullende wensen zijn optioneel; zonder wensen vragen we de standaardversie (de rules eisen een niet-lege tekst).
+  const wensClean = String(wens || "").trim() || "Geen aanvullende wensen: een simpele, leesbare versie in begrijpelijke taal van het hele document.";
+  if (wensClean.length > 1000) throw new Error("De aanvullende wensen zijn te lang (maximaal 1000 tekens).");
 
   const vve = await getVveDocForCurrentUser();
   if (!vve || vve.status !== "approved" || !vve.groupId) throw new Error("Alleen goedgekeurde accounts kunnen een aanvraag doen.");
@@ -494,7 +494,7 @@ async function _replaceChunks(requestId, kind, file) {
   return chunks.length;
 }
 
-/** Beheerder levert op: geblurde preview + volledig resultaat. Mail naar de VvE. */
+/** Beheerder levert op: deels geblurde preview + volledig resultaat. Mail naar de VvE. */
 export async function deliverDocRequest(req, previewFile, resultFile) {
   validateDocFile(previewFile);
   validateDocFile(resultFile);
@@ -581,7 +581,7 @@ export async function sendDocRequestEmails(email, naam, vveNaam, fileName, wens)
     "VvE: " + (vveNaam || "(niet ingevuld)") + "\n" +
     "E-mail: " + email + "\n" +
     "Bestand: " + fileName + "\n\n" +
-    "Gewenst resultaat:\n" + wens + "\n\n" +
+    "Aanvullende wensen:\n" + wens + "\n\n" +
     "Beoordeel de aanvraag in het beheerscherm:\n" + _adminLink(), "beheer-notificatie documentaanvraag");
   await _sendDocMail(email, naam, "Aanvraag ontvangen \u2014 statuten en reglement in simpele taal",
     "Bedankt voor je aanvraag! We hebben je document '" + fileName + "' ontvangen.\n\n" +
@@ -605,7 +605,7 @@ export async function sendDocDecisionEmail(email, naam, fileName, accepted, reas
 
 export async function sendDocDeliveredEmail(email, naam, fileName) {
   await _sendDocMail(email, naam, "Je voorbeeld staat klaar \u2014 VvE e-learning",
-    "Het voorbeeld van je document '" + fileName + "' staat klaar. Het voorbeeld is bewust onleesbaar gemaakt, zodat je kunt zien wat je krijgt.\n\n" +
+    "Het voorbeeld van je document '" + fileName + "' staat klaar. Een deel van het voorbeeld is bewust onleesbaar (geblurd) gemaakt, zodat je kunt zien hoe de simpele versie eruitziet.\n\n" +
     "Bevalt het? Maak " + DOC_SERVICE_PRICE + " over naar " + PAYMENT_IBAN + " t.n.v. " + PAYMENT_TNV +
     ", of betaal via de Tikkie-link op de pagina. Zodra de betaling binnen is, schakelen we het volledige document voor je vrij.\n\n" +
     _docPageLink(), "opleveringsmail");

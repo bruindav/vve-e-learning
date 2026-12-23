@@ -1,4 +1,4 @@
-<!-- fix 50 -->
+<!-- fix 51 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -90,7 +90,9 @@
   <h1>Statuten en reglement in simpele taal</h1>
   <p class="lead">
     De splitsingsakte, statuten en het huishoudelijk reglement van een VvE zijn vaak juridisch en lastig leesbaar.
-    Stuur ze in en ontvang een versie in begrijpelijke taal, afgestemd op wat <em>jullie</em> willen weten.
+    Wij zetten ze om in een <strong>simpele, leesbare versie in begrijpelijke taal</strong>: zonder juridisch jargon, zodat ook
+    nieuwe eigenaren en bestuursleden snappen wat er staat. Heb je aanvullende wensen, bijvoorbeeld een korte samenvatting of extra
+    aandacht voor een bepaald onderwerp? Dan geef je die mee bij je aanvraag.
   </p>
 
   <div id="gate" class="gate" style="display:none;"></div>
@@ -98,9 +100,9 @@
   <div id="app">
     <div class="card">
       <ol class="steps">
-        <li>Upload hieronder je document en geef aan welk resultaat je wilt.</li>
+        <li>Upload hieronder je document en geef eventueel aanvullende wensen mee.</li>
         <li>Wij beoordelen je aanvraag en laten je weten of we hem accepteren.</li>
-        <li>Je krijgt eerst een <strong>voorbeeld dat bewust onleesbaar is</strong> (geblurd), zodat je ziet wat je krijgt.</li>
+        <li>Je krijgt eerst een <strong>voorbeeld waarvan een deel bewust onleesbaar (geblurd) is</strong>, zodat je ziet hoe de simpele versie eruitziet.</li>
         <li>Bevalt het? Betaal dan en download het volledige document via deze pagina.</li>
       </ol>
       <div class="price">Prijs: <span id="priceLabel"></span> per document</div>
@@ -112,8 +114,8 @@
       <input type="file" id="docFile" accept=".pdf,.doc,.docx,application/pdf">
       <p class="hint">Bijvoorbeeld de statuten, de splitsingsakte of het huishoudelijk reglement. Verwijder waar mogelijk persoonsgegevens van individuele eigenaren (zoals namen en adressen) die voor de samenvatting niet nodig zijn.</p>
 
-      <label for="docWens">Welk resultaat wil je graag?</label>
-      <textarea id="docWens" maxlength="1000" placeholder="Bijvoorbeeld: een samenvatting van maximaal 2 pagina&#39;s in jip-en-janneketaal, met een overzicht van rechten en plichten van eigenaren."></textarea>
+      <label for="docWens">Aanvullende wensen (optioneel)</label>
+      <textarea id="docWens" maxlength="1000" placeholder="Bijvoorbeeld: maximaal 2 pagina&#39;s, met een overzicht van rechten en plichten van eigenaren, of extra aandacht voor verbouwingen en huisdieren."></textarea>
       <p class="hint"><span id="wensCount">0</span> / 1000 tekens</p>
 
       <label class="consent" for="aiConsent">
@@ -144,8 +146,8 @@
   import {
     watchAuth, getVveDocForCurrentUser, createDocRequest, listMyDocRequests, downloadDocFile,
     getDocServiceConfig, safeTikkieUrl, validateDocFile, DOC_STATUS_LABELS, logout
-  } from './assets/vve-auth.js?v50';
-  import { DOC_SERVICE_PRICE, PAYMENT_IBAN, PAYMENT_TNV } from './assets/firebase-config.js?v50';
+  } from './assets/vve-auth.js?v51';
+  import { DOC_SERVICE_PRICE, PAYMENT_IBAN, PAYMENT_TNV } from './assets/firebase-config.js?v51';
 
   const $ = (id) => document.getElementById(id);
   const gate = $('gate'), app = $('app');
@@ -262,7 +264,7 @@
     const actions = document.createElement('div');
     actions.className = 'actions';
     if ((req.status === 'opgeleverd' || req.status === 'betaald') && req.previewChunks) {
-      actions.appendChild(downloadBtn('Download voorbeeld (geblurd)', req, 'preview', req.previewChunks, req.previewName || 'voorbeeld.pdf', true));
+      actions.appendChild(downloadBtn('Download voorbeeld (deels geblurd)', req, 'preview', req.previewChunks, req.previewName || 'voorbeeld.pdf', true));
     }
     if (req.status === 'betaald' && req.paid === true && req.resultChunks) {
       actions.appendChild(downloadBtn('Download volledig document', req, 'result', req.resultChunks, req.resultName || 'resultaat.pdf', false));
@@ -303,7 +305,6 @@
     const file = $('docFile').files[0];
     try {
       validateDocFile(file);
-      if (!$('docWens').value.trim()) throw new Error('Geef aan welk resultaat je wilt hebben.');
       if (!$('aiConsent').checked) throw new Error('Vink aan dat je akkoord gaat met de verwerking door AI.');
       btn.disabled = true; btn.textContent = 'Bezig met versturen...';
       await createDocRequest(file, $('docWens').value, $('aiConsent').checked);

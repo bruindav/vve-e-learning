@@ -1,4 +1,4 @@
-<!-- fix 50 -->
+<!-- fix 51 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -162,8 +162,8 @@
     getAllDocRequests, decideDocRequest, deliverDocRequest, markDocRequestPaid, deleteDocRequest,
     sweepExpiredDocRequests, downloadDocFile, getDocServiceConfig, setDocServiceConfig, safeTikkieUrl,
     DOC_STATUS_LABELS
-  } from './assets/vve-auth.js?v50';
-  import { ADMIN_EMAIL, ALL_MODULES } from './assets/firebase-config.js?v50';
+  } from './assets/vve-auth.js?v51';
+  import { ADMIN_EMAIL, ALL_MODULES } from './assets/firebase-config.js?v51';
 
   // Beveiliging: alle door gebruikers ingevoerde tekst (naam, e-mail) wordt ge\u00ebscaped
   // voordat die in innerHTML terechtkomt (voorkomt stored XSS).
@@ -780,7 +780,7 @@
 
     inner.appendChild(line('Aanvrager:', req.requesterEmail || ''));
     inner.appendChild(line('Aangevraagd:', fmtTs(req.createdAt) + (req.expiresAt ? ' \u00b7 verloopt ' + fmtTs(req.expiresAt) : '')));
-    inner.appendChild(line('Gewenst resultaat:', req.wens || ''));
+    inner.appendChild(line('Aanvullende wensen:', req.wens || ''));
     inner.appendChild(line('AI-verklaring:', req.aiConsent === true ? 'afgegeven' : 'ONTBREEKT'));
 
     var actions = document.createElement('div');
@@ -804,7 +804,7 @@
     if (req.status === 'geaccepteerd' || req.status === 'opgeleverd') {
       var up = document.createElement('div');
       up.style.cssText = 'flex-basis:100%; margin-top:6px; padding-top:12px; border-top:1px dashed var(--rule-soft);';
-      var l1 = document.createElement('label'); l1.textContent = 'Geblurde preview (PDF/Word, max 5 MB)';
+      var l1 = document.createElement('label'); l1.textContent = 'Deels geblurde preview (PDF/Word, max 5 MB)';
       l1.style.cssText = 'display:block; font-size:12.5px; font-weight:600; margin-bottom:4px;';
       var f1 = document.createElement('input'); f1.type = 'file'; f1.accept = '.pdf,.doc,.docx';
       f1.style.cssText = 'display:block; margin-bottom:10px;';

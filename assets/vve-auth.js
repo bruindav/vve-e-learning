@@ -1,4 +1,4 @@
-// fix 51
+// fix 55
 // Gedeelde Firebase Authentication + Firestore helpers.
 // Patroon: registratie met e-mail/wachtwoord -> pending-status -> admin keurt goed en
 // wijst modules toe -> bevestigingsmail bij registratie én bij goedkeuring (via EmailJS).
@@ -40,7 +40,7 @@ import {
   DOC_MAX_BYTES,
   PAYMENT_IBAN,
   PAYMENT_TNV,
-} from "./firebase-config.js?v51";
+} from "./firebase-config.js?v55";
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -290,11 +290,14 @@ export function isTikkieValid(cfg) {
 const DOC_CHUNK_CHARS = 720000; // deelbaar door 4
 const DOC_MAX_CHUNKS = 10;
 const DOC_ALLOWED_EXT = ["pdf", "doc", "docx"];
+// Een (deels geblurde) preview mag ook een afbeelding zijn (screenshot/export als PNG of JPG).
+const PREVIEW_EXTRA_EXT = ["png", "jpg", "jpeg"];
 const DOC_ALLOWED_MIME = [
   "application/pdf",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
+const PREVIEW_EXTRA_MIME = ["image/png", "image/jpeg"];
 
 export const DOC_STATUS_LABELS = {
   aangevraagd: "Aangevraagd",
@@ -309,13 +312,15 @@ function _fileExt(name) {
   return m ? m[1].toLowerCase() : "";
 }
 
-export function validateDocFile(file) {
+export function validateDocFile(file, allowImage) {
   if (!file) throw new Error("Kies eerst een bestand.");
   if (file.size <= 0) throw new Error("Het bestand is leeg.");
-  if (file.size > DOC_MAX_BYTES) throw new Error("Het bestand is te groot (maximaal 5 MB).");
+  if (file.size > DOC_MAX_BYTES) throw new Error("Het bestand '" + file.name + "' is te groot (" + (file.size / 1048576).toFixed(1).replace(".", ",") + " MB, maximaal 5 MB).");
   const ext = _fileExt(file.name);
-  if (!DOC_ALLOWED_EXT.includes(ext)) throw new Error("Alleen PDF- of Word-bestanden (.pdf, .doc, .docx) zijn toegestaan.");
-  if (file.type && !DOC_ALLOWED_MIME.includes(file.type)) throw new Error("Dit bestandstype wordt niet ondersteund.");
+  const okExt = DOC_ALLOWED_EXT.concat(allowImage ? PREVIEW_EXTRA_EXT : []);
+  if (!okExt.includes(ext)) throw new Error("Bestand '" + file.name + "': alleen " + okExt.map((e) => "." + e).join(", ") + " is toegestaan.");
+  const okMime = DOC_ALLOWED_MIME.concat(allowImage ? PREVIEW_EXTRA_MIME : []);
+  if (file.type && !okMime.includes(file.type)) throw new Error("Bestand '" + file.name + "': dit bestandstype (" + file.type + ") wordt niet ondersteund.");
 }
 
 function _safeFileName(name) {
@@ -374,6 +379,8 @@ function _mimeForName(name) {
   if (ext === "pdf") return "application/pdf";
   if (ext === "doc") return "application/msword";
   if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (ext === "png") return "image/png";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
   return "application/octet-stream";
 }
 
@@ -477,7 +484,7 @@ export async function decideDocRequest(req, accepted, reason) {
   await updateDoc(doc(db, "docRequests", req.id), accepted
     ? { status: "geaccepteerd" }
     : { status: "geweigerd", rejectReason: String(reason || "").slice(0, 500) });
-  await sendDocDecisionEmail(req.requesterEmail, req.vveNaam, req.fileName, accepted, reason);
+  return await sendDocDecisionEmail(req.requesterEmail, req.vveNaam, req.fileName, accepted, reason);
 }
 
 async function _replaceChunks(requestId, kind, file) {
@@ -496,11 +503,14 @@ async function _replaceChunks(requestId, kind, file) {
 
 /** Beheerder levert op: deels geblurde preview + volledig resultaat. Mail naar de VvE. */
 export async function deliverDocRequest(req, previewFile, resultFile) {
-  validateDocFile(previewFile);
-  validateDocFile(resultFile);
+  validateDocFile(previewFile, true);
+  validateDocFile(resultFile, false);
   const cfg = await getDocServiceConfig();
-  const previewChunks = await _replaceChunks(req.id, "preview", previewFile);
-  const resultChunks = await _replaceChunks(req.id, "result", resultFile);
+  let previewChunks, resultChunks;
+  try { previewChunks = await _replaceChunks(req.id, "preview", previewFile); }
+  catch (e) { throw new Error("Preview uploaden mislukt: " + (e && e.message ? e.message : e)); }
+  try { resultChunks = await _replaceChunks(req.id, "result", resultFile); }
+  catch (e) { throw new Error("Volledig resultaat uploaden mislukt: " + (e && e.message ? e.message : e)); }
   const now = Date.now();
   await updateDoc(doc(db, "docRequests", req.id), {
     status: "opgeleverd",
@@ -511,7 +521,9 @@ export async function deliverDocRequest(req, previewFile, resultFile) {
     deliveredAt: serverTimestamp(),
     expiresAt: Timestamp.fromMillis(now + cfg.retentionDays * 86400000),
   });
-  await sendDocDeliveredEmail(req.requesterEmail, req.vveNaam, req.fileName);
+  // Mailfouten laten de oplevering niet mislukken (de VvE ziet de status ook op de pagina);
+  // de uitkomst geven we terug zodat het beheerscherm kan waarschuwen.
+  return await sendDocDeliveredEmail(req.requesterEmail, req.vveNaam, req.fileName);
 }
 
 export async function markDocRequestPaid(req) {
@@ -523,7 +535,7 @@ export async function markDocRequestPaid(req) {
     // Na betaling opnieuw de volledige bewaartermijn om te downloaden
     expiresAt: Timestamp.fromMillis(Date.now() + cfg.retentionDays * 86400000),
   });
-  await sendDocPaidEmail(req.requesterEmail, req.vveNaam, req.fileName, cfg.retentionDays);
+  return await sendDocPaidEmail(req.requesterEmail, req.vveNaam, req.fileName, cfg.retentionDays);
 }
 
 export async function deleteDocRequest(requestId) {
@@ -561,7 +573,7 @@ function _docPageLink() {
 }
 
 async function _sendDocMail(to, toName, subject, body, label) {
-  if (EMAILJS_SERVICE_ID === "VUL_IN" || !to) return;
+  if (EMAILJS_SERVICE_ID === "VUL_IN" || !to) return false;
   try {
     await _loadEmailJs();
     await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
@@ -570,8 +582,10 @@ async function _sendDocMail(to, toName, subject, body, label) {
       email_subject: subject,
       email_body: body,
     });
+    return true;
   } catch (e) {
     console.error("[vve-auth] " + label + " mislukt:", e);
+    return false;
   }
 }
 
@@ -592,11 +606,11 @@ export async function sendDocRequestEmails(email, naam, vveNaam, fileName, wens)
 
 export async function sendDocDecisionEmail(email, naam, fileName, accepted, reason) {
   if (accepted) {
-    await _sendDocMail(email, naam, "Je aanvraag is geaccepteerd \u2014 VvE e-learning",
+    return await _sendDocMail(email, naam, "Je aanvraag is geaccepteerd \u2014 VvE e-learning",
       "Goed nieuws: we gaan aan de slag met je document '" + fileName + "'.\n\n" +
       "Je ontvangt een bericht zodra het voorbeeld klaarstaat.\n\n" + _docPageLink(), "acceptatiemail");
   } else {
-    await _sendDocMail(email, naam, "Over je aanvraag \u2014 VvE e-learning",
+    return await _sendDocMail(email, naam, "Over je aanvraag \u2014 VvE e-learning",
       "Helaas kunnen we je aanvraag voor '" + fileName + "' niet in behandeling nemen." +
       (reason ? "\n\nToelichting:\n" + reason : "") +
       "\n\nHeb je vragen? Reageer gerust op deze mail.", "weigeringsmail");
@@ -604,7 +618,7 @@ export async function sendDocDecisionEmail(email, naam, fileName, accepted, reas
 }
 
 export async function sendDocDeliveredEmail(email, naam, fileName) {
-  await _sendDocMail(email, naam, "Je voorbeeld staat klaar \u2014 VvE e-learning",
+  return await _sendDocMail(email, naam, "Je voorbeeld staat klaar \u2014 VvE e-learning",
     "Het voorbeeld van je document '" + fileName + "' staat klaar. Een deel van het voorbeeld is bewust onleesbaar (geblurd) gemaakt, zodat je kunt zien hoe de simpele versie eruitziet.\n\n" +
     "Bevalt het? Maak " + DOC_SERVICE_PRICE + " over naar " + PAYMENT_IBAN + " t.n.v. " + PAYMENT_TNV +
     ", of betaal via de Tikkie-link op de pagina. Zodra de betaling binnen is, schakelen we het volledige document voor je vrij.\n\n" +
@@ -612,7 +626,7 @@ export async function sendDocDeliveredEmail(email, naam, fileName) {
 }
 
 export async function sendDocPaidEmail(email, naam, fileName, retentionDays) {
-  await _sendDocMail(email, naam, "Je document is beschikbaar \u2014 VvE e-learning",
+  return await _sendDocMail(email, naam, "Je document is beschikbaar \u2014 VvE e-learning",
     "Bedankt voor je betaling! Je volledige document staat klaar om te downloaden.\n\n" +
     "Download het binnen " + retentionDays + " dagen \u2014 daarna wordt het uit veiligheids- en privacyoverwegingen verwijderd.\n\n" +
     "Let op: de samenvatting is een hulpmiddel en vervangt de officiële stukken niet. Voor rechten en plichten blijven de statuten en het reglement zelf leidend.\n\n" +

@@ -1,10 +1,19 @@
-<!-- fix 51 -->
+<!-- fix 52 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Beheer — E-learning VvE-bestuur</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#132228">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="manifest" href="admin.webmanifest">
+<link rel="apple-touch-icon" href="admin-apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VvE Beheer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -913,5 +922,13 @@
   });
 </script>
 
+<script>
+  // Maakt de beheerpagina installeerbaar als app (geen cache, zie sw-admin.js)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      try { navigator.serviceWorker.register('sw-admin.js').catch(function () {}); } catch (e) {}
+    });
+  }
+</script>
 </body>
 </html>
